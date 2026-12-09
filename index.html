@@ -60,6 +60,7 @@ label{display:block;font-size:13px;color:var(--mut);font-weight:500}
    <select id="selObra" aria-label="Obra"></select>
    <button class="btn pri" id="bNova">Nova obra</button>
    <button class="btn" id="bImport">Importar arquivo</button>
+   <a class="btn" href="#dip" style="display:inline-flex;align-items:center;text-decoration:none">Chave DIP</a>
    <button class="btn" id="bUndo" disabled>Desfazer</button>
    <button class="btn drv" id="bDrive"><span class="dot"></span><span id="drvTxt">Google Drive</span></button>
    <button class="btn" id="bAbrirDrive" hidden>Abrir do Drive</button>
@@ -189,6 +190,39 @@ table.loc td.n{width:72px}table.loc td.act{white-space:nowrap;width:1%}
  </div>
  <div class="list" id="lista"></div>
  <div class="more" id="more"></div>
+</section>
+
+<style>
+.dipw{display:grid;gap:18px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center}
+@media(max-width:760px){.dipw{grid-template-columns:1fr}}
+.dipbox{background:#2457c5;border-radius:12px;padding:12px 12px 10px;color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.dipbox .on{font:700 13px "Inter Tight",sans-serif;letter-spacing:.04em;margin:0 0 6px 4px}
+.sws{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
+.sw{appearance:none;border:0;background:#1a3f91;border-radius:6px;height:92px;position:relative;cursor:pointer;padding:0}
+.sw::after{content:"";position:absolute;left:14%;right:14%;height:42%;bottom:6%;background:#fff;border-radius:4px;transition:bottom .12s,top .12s}
+.sw[aria-pressed=true]::after{bottom:auto;top:6%}
+.sw:focus-visible{outline:3px solid #ffd400;outline-offset:2px}
+.nums{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin-top:6px;text-align:center;font:600 13px "Inter Tight",sans-serif}
+.dipres{display:grid;gap:8px}
+.dipres .big{font:700 clamp(44px,8vw,64px)/1 "Inter Tight",sans-serif;color:var(--brand);font-variant-numeric:tabular-nums}
+.dipres .txt{font-weight:600;font-size:18px;min-height:27px}
+.dipres .sum{color:var(--mut);font-size:14px}
+.diprow{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.diprow>div{flex:0 1 160px}
+</style>
+<section class="band" id="dip">
+ <div class="card">
+  <div class="sec-h"><div><h2>Chave DIP</h2><p class="hint">Toque nas chaves como estão no dispositivo para ver o endereço, ou digite o endereço para ver como posicionar as chaves. Chave para cima = ligada (ON).</p></div></div>
+  <div class="dipw">
+   <div class="dipbox"><p class="on">ON ▲</p><div class="sws" id="sws"></div><div class="nums" id="swn"></div></div>
+   <div class="dipres">
+    <div class="diprow"><div><label for="dipEnd">Endereço</label><input id="dipEnd" type="number" min="0" max="1023" inputmode="numeric" value="0"></div>
+     <button class="btn" id="dipZero">Zerar</button><button class="btn" id="dipIr">Ver na lista</button></div>
+    <div class="big" id="dipBig">000</div>
+    <div class="txt" id="dipTxt"></div>
+    <div class="sum" id="dipSum"></div>
+   </div>
+  </div>
+ </div>
 </section>
 
 <style>
@@ -366,7 +400,7 @@ function renderLista(){
  $('more').innerHTML=ns.length>limite?`<button class="btn" id="bMais">Mostrar mais (${ns.length-limite} restantes)</button>`:'';
  if($('bMais'))$('bMais').onclick=()=>{limite+=300;renderLista()};
 }
-function tudo(){renderObras();renderCab();renderLocais();renderLista()}
+function tudo(){renderObras();renderCab();renderLocais();renderLista();if(window.dipAtualiza)dipAtualiza()}
 
 /* obra */
 $('selObra').onchange=e=>{atual=e.target.value;undo=[];$('bUndo').disabled=true;limite=200;salvar();tudo()};
@@ -538,6 +572,26 @@ if(!obras.length){const o=nova({nome:'EXEMPLO TORRE A',suf:'TORRE A',locais:[{no
  for(const [i,x] of expandir(o.locais,o.suf).entries())o.end[i+1]={t:x.t};obras.push(o)}
 if(!obra())atual=obras[0].id;
 tudo();if(window.Drive){desenharDrive(Drive.info());agendarDrive(800)}
+/* chave DIP */
+{const sws=$('sws');let val=0;
+ sws.innerHTML=Array.from({length:10},(_,i)=>`<button class="sw" type="button" data-i="${i}" aria-pressed="false" aria-label="Chave ${i+1}"></button>`).join('');
+ $('swn').innerHTML=Array.from({length:10},(_,i)=>`<span>${i+1}</span>`).join('');
+ function mostrar(){
+  sws.querySelectorAll('.sw').forEach((b,i)=>b.setAttribute('aria-pressed',(val>>i)&1?'true':'false'));
+  if(document.activeElement!==$('dipEnd'))$('dipEnd').value=val;
+  $('dipBig').textContent=p3(val);
+  const o=obra(),C=CENTRAIS[o.central],e=o.end[val];
+  $('dipTxt').textContent=val<C.min||val>C.max?`Fora da central ${C.nome} (${p3(C.min)} a ${p3(C.max)})`:e?(e.t||'(em branco)'):'Endereço livre nesta obra';
+  $('dipTxt').style.color=e?'':'var(--mut)';
+  const ch=[];for(let i=0;i<10;i++)if((val>>i)&1)ch.push(`chave ${i+1} (${1<<i})`);
+  $('dipSum').textContent=ch.length?'Ligadas: '+ch.join(' + ')+' = '+val:'Todas desligadas';
+ }
+ sws.addEventListener('click',e=>{const b=e.target.closest('.sw');if(!b)return;val^=1<<+b.dataset.i;mostrar()});
+ $('dipEnd').oninput=e=>{val=Math.max(0,Math.min(1023,parseInt(e.target.value,10)||0));mostrar()};
+ $('dipEnd').onblur=()=>{$('dipEnd').value=val};
+ $('dipZero').onclick=()=>{val=0;mostrar()};
+ $('dipIr').onclick=()=>{$('fBusca').value=p3(val);$('fVer').value='todos';limite=200;renderLista();$('secLista').scrollIntoView({behavior:'smooth'})};
+ window.dipAtualiza=mostrar;mostrar();}
 (async()=>{
  if(!window.claude||!window.claude.use)return;
  try{downloads=await window.claude.use('downloads')}catch(e){}
