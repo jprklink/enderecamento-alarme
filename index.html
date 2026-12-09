@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#3b3584">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Endereçamento">
+<title>Endereçamento de Alarme · Elétrica Ponte</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="description" content="Ferramenta para cadastrar os endereços de detectores de fumaça e botoeiras de centrais de alarme de incêndio endereçáveis. Gera a lista por garagens, andares e ático, permite editar endereço por endereço, importa e exporta o arquivo de configuração da central e o relatório em texto, e monta um PDF de instalação. Cabeçalho branco com a marca, painel cinza-aço, roxo-marinho e vermelho.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ferramenta de campo da Elétrica Ponte, direta, sem enfeite
+   IDEA: o painel frontal de uma central de alarme — display, laços, LEDs
+   PICTURE: a própria lista de endereços como um display da central, com barra de ocupação
+   COLOUR and TYPE: cinza-aço, preto, branco e vermelho de alarme; Inter Tight + Inter
+   LAYOUT: barra da obra no topo, montagem por locais, lista editável, saídas */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#1f2327);--ink:light-dark(#111417,#eef1f3);--mut:light-dark(#5b6670,#9aa5ae);--line:light-dark(#c3cbd2,#33393f);--red:#e30613;--brand:#3b3584;--brand2:#5d4a86;--redbg:light-dark(#fde7e5,#3a1714);--ok:light-dark(#1d7a3a,#5fd38a);--field:light-dark(#f3f5f7,#15181b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0}
+button,input,select{font:inherit;color:inherit}
+input,select{background:var(--field);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;font-size:16px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:1px}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600;white-space:nowrap}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}.btn.dark{background:var(--brand);color:#fff;border-color:var(--brand)}
+.btn:disabled{opacity:.45;cursor:default}.btn.sm{min-height:36px;padding:0 10px;font-size:14px}
+label{display:block;font-size:13px;color:var(--mut);font-weight:500}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:#fff;color:#111417;padding:12px 0 16px;border-bottom:4px solid var(--red);color-scheme:light}
+.top .wrap{display:grid;gap:12px}
+.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{height:52px;width:auto;display:block}
+.brand .tt{display:grid;gap:2px;padding-left:12px;border-left:2px solid #d5dbe0}
+.brand h1{font-size:21px;color:var(--brand)}.brand small{color:#5b6670;font-size:13px}
+.obrabar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.obrabar select{flex:1 1 220px;background:#f3f5f7;border-color:#c3cbd2;color:#111417}
+.top .btn{background:#fff;border-color:#c3cbd2;color:#111417}.top .btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+#sync{font-size:13px;color:#5b6670}
+.drv{display:inline-flex;gap:8px;align-items:center}.drv .dot{width:10px;height:10px;border-radius:50%;background:#aab3bb}
+.drv.on .dot{background:#1d9a4a}.drv.busy .dot{background:#e3a10a}.drv.err .dot{background:var(--red)}
+@media(max-width:560px){.logo{height:40px}.brand .tt{border:0;padding:0;flex-basis:100%}}
+</style>
+<header class="top">
+ <div class="wrap">
+  <div class="brand"><img class="logo" alt="Elétrica Ponte" src="logo.png"><div class="tt"><h1>Endereçamento de alarme de incêndio</h1><small>Centrais HORUS e 1024 · Ascael <span id="sync"></span></small></div></div>
+  <div class="obrabar">
+   <select id="selObra" aria-label="Obra"></select>
+   <button class="btn pri" id="bNova">Nova obra</button>
+   <button class="btn" id="bImport">Importar arquivo</button>
+   <button class="btn" id="bUndo" disabled>Desfazer</button>
+   <button class="btn drv" id="bDrive"><span class="dot"></span><span id="drvTxt">Google Drive</span></button>
+   <button class="btn" id="bAbrirDrive" hidden>Abrir do Drive</button>
+   <input type="file" id="fImport" hidden multiple>
+  </div>
+ </div>
+</header>
+
+<style>
+.band{padding:22px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))}
+.sec-h{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.sec-h h2{font-size:24px}.hint{color:var(--mut);font-size:14px;margin:4px 0 0}
+#msg{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(620px,94vw);z-index:9}
+.toast{background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:8px;margin:8px 0;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.toast.err{background:var(--red);color:#fff}
+.toast .btn{background:transparent;color:inherit;border-color:currentColor}
+</style>
+<main class="wrap">
+<div id="msg" aria-live="polite"></div>
+
+<section class="band" id="secObra">
+ <div class="card">
+  <div class="sec-h"><div><h2 id="tObra">Obra</h2><p class="hint">Os dados ficam neste aparelho e, com o Google Drive conectado, na pasta ALARME DE INCÊNDIO › ENDEREÇAMENTOS (APP).</p></div>
+   <button class="btn sm" id="bExcluir">Excluir obra</button></div>
+  <div class="grid">
+   <div><label for="oNome">Nome da obra / arquivo</label><input id="oNome" placeholder="RESORT TORRE B"></div>
+   <div><label for="oCentral">Central</label><select id="oCentral"><option value="horus">HORUS — 150 endereços por laço</option><option value="k1024">1024 — 1024 endereços</option></select></div>
+   <div id="wLaco"><label for="oLaco">Laço</label><input id="oLaco" type="number" min="0" max="9" inputmode="numeric"></div>
+   <div><label for="oSuf">Final do texto (torre/bloco)</label><input id="oSuf" placeholder="TORRE B"></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.quick{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));margin-bottom:14px}
+.qbox{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--field)}
+.qbox h3{font-size:16px;margin-bottom:8px}
+.qrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end}
+.qrow.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+table.loc{width:100%;border-collapse:collapse;font-size:15px}
+table.loc th{font-size:12px;color:var(--mut);text-align:left;font-weight:600;padding:6px 4px;border-bottom:1px solid var(--line)}
+table.loc td{padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.loc input,table.loc select{min-height:40px;padding:6px 8px}
+table.loc td.n{width:72px}table.loc td.act{white-space:nowrap;width:1%}
+.ibtn{width:38px;height:38px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:700}
+.gen{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.gen>div{flex:0 1 170px}
+#prev{font-size:14px;color:var(--mut);flex:1 1 220px}
+@media(max-width:700px){table.loc thead{display:none}table.loc tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+ table.loc td{border:0;padding:0;width:auto!important}table.loc td.wide{grid-column:span 2}table.loc td.act{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}table.loc td.full{grid-column:1/-1}
+ table.loc td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--mut)}}
+</style>
+<section class="band" id="secGer">
+ <div class="card">
+  <div class="sec-h"><div><h2>Montar por locais</h2><p class="hint">Preencha o atalho e clique em "Montar locais". Depois cada garagem, andar ou ático pode ser ajustado na tabela.</p></div></div>
+  <div class="quick">
+   <div class="qbox"><h3>Garagens / subsolos</h3><div class="qrow">
+    <div><label for="qGq">Quantas</label><input id="qGq" type="number" min="0" value="2" inputmode="numeric"></div>
+    <div><label for="qGf">Fumaça cada</label><input id="qGf" type="number" min="0" value="3" inputmode="numeric"></div>
+    <div><label for="qGb">Botoeira cada</label><input id="qGb" type="number" min="0" value="1" inputmode="numeric"></div></div>
+    <div style="margin-top:8px"><label for="qGn">Nome</label><select id="qGn"><option value="SS">1 SS, 2 SS…</option><option value="SUBSOLO">1 SUBSOLO…</option><option value="GARAGEM">GARAGEM 1…</option><option value="G">G1, G2…</option></select></div></div>
+   <div class="qbox"><h3>Térreo</h3><div class="qrow two">
+    <div><label for="qTf">Fumaça</label><input id="qTf" type="number" min="0" value="3" inputmode="numeric"></div>
+    <div><label for="qTb">Botoeira</label><input id="qTb" type="number" min="0" value="1" inputmode="numeric"></div></div></div>
+   <div class="qbox"><h3>Andares</h3><div class="qrow">
+    <div><label for="qAde">Do</label><input id="qAde" type="number" min="1" value="1" inputmode="numeric"></div>
+    <div><label for="qAate">Até</label><input id="qAate" type="number" min="0" value="10" inputmode="numeric"></div>
+    <div></div>
+    <div><label for="qAf">Fumaça cada</label><input id="qAf" type="number" min="0" value="3" inputmode="numeric"></div>
+    <div><label for="qAb">Botoeira cada</label><input id="qAb" type="number" min="0" value="1" inputmode="numeric"></div></div></div>
+   <div class="qbox"><h3>Ático</h3><div class="qrow two">
+    <div><label for="qXf">Fumaça</label><input id="qXf" type="number" min="0" value="3" inputmode="numeric"></div>
+    <div><label for="qXb">Botoeira</label><input id="qXb" type="number" min="0" value="0" inputmode="numeric"></div></div></div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+   <button class="btn dark" id="bMontar">Montar locais</button>
+   <button class="btn" id="bAddLoc">+ Local avulso</button>
+   <button class="btn" id="bLimpaLoc">Limpar locais</button>
+  </div>
+  <table class="loc"><thead><tr><th>Local (texto)</th><th>Fumaça</th><th>Temp.</th><th>Botoeira</th><th>Outro dispositivo</th><th>Qtd</th><th></th></tr></thead><tbody id="tLoc"></tbody></table>
+  <p class="hint" id="locVazio">Nenhum local ainda. Use o atalho acima ou "+ Local avulso".</p>
+  <div class="gen">
+   <div><label for="gIni">Começar no endereço</label><input id="gIni" type="number" min="0" inputmode="numeric"></div>
+   <div><label for="gModo">Lista atual</label><select id="gModo"><option value="sub">Substituir tudo</option><option value="add">Continuar a partir do início</option></select></div>
+   <div id="prev"></div>
+   <button class="btn pri" id="bGerar">Gerar endereços</button>
+  </div>
+ </div>
+</section>
+
+<style>
+.disp{background:linear-gradient(120deg,#1c2354,#3b2f6e);color:#eef1f3;border-radius:12px;padding:16px;display:grid;gap:10px;margin-bottom:12px}
+.disp .big{font-family:"Inter Tight";font-size:clamp(30px,6vw,46px);font-weight:700;line-height:1}
+.disp .big small{font-size:16px;color:#9aa5ae;font-weight:500}
+.meter{height:10px;background:rgba(255,255,255,.15);border-radius:5px;overflow:hidden}.meter i{display:block;height:100%;background:var(--red)}
+.counts{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:#c9d1d7}.counts b{color:#fff}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.tools input{flex:1 1 200px}
+.list{display:grid;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.row{display:grid;grid-template-columns:64px minmax(0,1fr) 52px auto;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row.def{opacity:.55}.row.grp{border-top:2px solid var(--line)}
+.addr{font-family:"Inter Tight";font-weight:700;font-size:20px;text-align:center;background:var(--field);border-radius:6px;padding:6px 0;font-variant-numeric:tabular-nums}
+.row input{min-height:40px;padding:6px 8px;font-weight:500}
+.cnt{font-size:12px;color:var(--mut);text-align:right;font-variant-numeric:tabular-nums}.cnt.over{color:var(--red);font-weight:700}
+.racts{display:flex;gap:4px}
+@media(max-width:560px){.row{grid-template-columns:54px minmax(0,1fr)}.cnt{display:none}.racts{grid-column:2}}
+.more{display:flex;gap:8px;justify-content:center;padding:10px}
+</style>
+<section class="band" id="secLista">
+ <div class="sec-h"><div><h2>Endereços</h2><p class="hint">Texto em maiúsculas, sem acento, até 40 caracteres. "Empurrar" abre um endereço e desce os seguintes; "Puxar" apaga e sobe os seguintes.</p></div></div>
+ <div class="disp">
+  <div class="big" id="dUso">0 <small>de 150 endereços usados</small></div>
+  <div class="meter"><i id="dBar" style="width:0%"></i></div>
+  <div class="counts" id="dCounts"></div>
+ </div>
+ <div class="tools">
+  <input id="fBusca" placeholder="Buscar texto ou endereço" aria-label="Buscar">
+  <select id="fVer" aria-label="Mostrar" style="flex:0 1 210px"><option value="usados">Só os usados</option><option value="todos">Todos os endereços</option></select>
+  <button class="btn" id="bAddEnd">+ Próximo livre</button>
+  <button class="btn" id="bTroca">Trocar texto…</button>
+ </div>
+ <div id="trocaBox" class="card" hidden style="margin-bottom:10px">
+  <div class="grid"><div><label for="trDe">Procurar</label><input id="trDe" placeholder="TORRE A"></div><div><label for="trPara">Trocar por</label><input id="trPara" placeholder="TORRE B"></div></div>
+  <div style="margin-top:10px;display:flex;gap:8px"><button class="btn dark" id="bTrocaOk">Trocar em todos</button><button class="btn" id="bTrocaX">Fechar</button></div>
+ </div>
+ <div class="list" id="lista"></div>
+ <div class="more" id="more"></div>
+</section>
+
+<style>
+.outs{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))}
+.out{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:10px;align-content:space-between}
+.out h3{font-size:18px}.out p{margin:0;color:var(--mut);font-size:14px}
+.out .btn{width:100%}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink)}.chk input{width:20px;min-height:20px}
+footer{padding:20px 0 40px;color:var(--mut);font-size:13px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}footer img{height:28px;background:#fff;border-radius:6px;padding:4px 8px}
+</style>
+<section class="band" id="secOut">
+ <div class="sec-h"><div><h2>Saídas</h2><p class="hint">Arquivo para abrir no programa da central, relatório e PDF para a equipe na obra.</p></div></div>
+ <p class="hint" id="drvInfo" style="margin:-4px 0 12px"></p>
+ <div class="outs">
+  <div class="out"><div><h3>Arquivo da central</h3><p>Mesmo formato dos arquivos salvos pelo HORUS Config / 1024Config (sem extensão).</p></div><button class="btn pri" id="oCfg">Baixar arquivo</button></div>
+  <div class="out"><div><h3>Relatório .txt</h3><p>Igual ao relatório "Endereço | Texto" da Ascael.</p></div>
+   <label class="chk"><input type="checkbox" id="txtTodos"> incluir endereços não usados</label><button class="btn" id="oTxt">Baixar .txt</button></div>
+  <div class="out"><div><h3>PDF de instalação</h3><p>Lista agrupada por local, com caixa para marcar instalado e campo de observação.</p></div>
+   <label class="chk"><input type="checkbox" id="pdfVazio" checked> mostrar endereços em branco</label><button class="btn dark" id="oPdf">Baixar PDF</button></div>
+  <div class="out"><div><h3>Backup</h3><p>Todas as obras num arquivo .json, para guardar no Drive ou abrir em outro aparelho.</p></div>
+   <div style="display:flex;gap:8px"><button class="btn" id="oBak">Salvar backup</button><button class="btn" id="oBakIn">Restaurar</button></div><input type="file" id="fBak" accept=".json,application/json" hidden></div>
+ </div>
+</section>
+</main>
+<footer class="wrap"><img alt="Elétrica Ponte" src="logo.png"><span>Uso interno Elétrica Ponte. Testado com arquivos reais das centrais (ida e volta idêntica). Ao abrir um arquivo gerado aqui no programa da central, confira os textos antes de gravar na central.</span></footer>
+
+<script src="jspdf.umd.min.js"></script>
+<script src="jspdf.plugin.autotable.min.js"></script>
+<script src="drive.js"></script>
+<script>
+// CORE-START
+const CENTRAIS={
+ horus:{nome:'HORUS',min:1,max:150,def:n=>'Alarme Endereco '+p3(n)},
+ k1024:{nome:'1024',min:0,max:1023,def:()=>'Digitar texto'}
+};
+const DEVS=['FUMACA','BOTOEIRA','TEMPERATURA','TERMOVELOCIMETRICO','SIRENE','ACIONADOR','MODULO','PRESSURIZACAO','DETECTOR','AVISADOR'];
+function p3(n){return String(n).padStart(3,'0')}
+function limpa(s){return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^\x20-\x7E]/g,'')}
+function ehPadrao(c,n,t){const s=t.trim();return s===CENTRAIS[c].def(n)}
+function campos(c,laco,n,t,flag,extra){
+ if(c==='horus'){const f=extra?extra.slice():[p3(laco),p3(n),'000','000','000','000','',flag||'False','003','000','000','001','001'];f[0]=p3(laco);f[1]=p3(n);f[6]=t;if(flag)f[7]=flag;return f}
+ const f=extra?extra.slice():[p3(n),'000','000','000','000','',flag||'False','003','000','000','001','001'];f[0]=p3(n);f[5]=t;if(flag)f[6]=flag;return f;
+}
+function gerarCfg(o){
+ const C=CENTRAIS[o.central],ti=o.central==='horus'?6:5;let out='';
+ for(let n=C.min;n<=C.max;n++){
+  const e=o.end[n],x=(o.extra||{})[n];
+  const t=e?e.t:(x&&x[ti]?x[ti]:C.def(n));
+  const f=campos(o.central,o.laco,n,'',e&&e.f,x);
+  f[ti]=t.slice(0,40).padEnd(40,' ');
+  out+='\t'+f.join('\t|\t')+'\t|\t\r\n';
+ }
+ return out;
+}
+function lerArquivo(txt,nome){
+ txt=txt.replace(/^﻿/,'');
+ if(/ASCAEL/i.test(txt.slice(0,400))&&/\|/.test(txt)){
+  const end={};let max=0;
+  for(const l of txt.split(/\r?\n/)){const m=l.match(/^\s*(\d{3,4})\s*\|\s?(.*?)\s*$/);if(m){const n=+m[1];end[n]={t:m[2].replace(/\t/g,' ')};max=Math.max(max,n)}}
+  if(!max)throw new Error('Não encontrei endereços no relatório.');
+  const central=max>150?'k1024':'horus';
+  for(const n in end)if(ehPadrao(central,+n,end[n].t))delete end[n];
+  return {nome,central,laco:1,end,extra:{},tipo:'relatório .txt'};
+ }
+ const linhas=txt.split(/\r?\n/).filter(l=>l.includes('\t|\t'));
+ if(!linhas.length)throw new Error('Formato não reconhecido.');
+ const rows=linhas.map(l=>l.replace(/^\t/,'').replace(/\t\|\t$/,'').split('\t|\t'));
+ const nc=rows[0].length;
+ if(nc!==13&&nc!==12)throw new Error('Formato não reconhecido ('+nc+' campos).');
+ const central=nc===13?'horus':'k1024',C0=CENTRAIS[central],ti=nc===13?6:5,ai=nc===13?1:0,fi=ti+1;
+ const laco=nc===13?parseInt(rows[0][0],10)||0:1;
+ const end={},extra={};
+ for(const r of rows){
+  const n=parseInt(r[ai],10),t=r[ti].replace(/\s+$/,'');
+  const padrao=campos(central,laco,n,'',null,null);padrao[ti]=r[ti];
+  const difer=r.some((v,i)=>i!==ti&&i!==fi&&v!==padrao[i]);
+  const quirk=t!==C0.def(n)&&ehPadrao(central,n,t);
+  if(difer||quirk){const x=r.slice();x[ti]=quirk?r[ti]:'';extra[n]=x}
+  if(!ehPadrao(central,n,t)||r[fi]!=='False')end[n]={t,f:r[fi]};
+ }
+ return {nome,central,laco,end,extra,tipo:'arquivo da central'};
+}
+function gerarTxt(o,todos,agora){
+ const C=CENTRAIS[o.central],L='-'.repeat(78)+'\r\n';
+ const d=agora||new Date(),z=v=>String(v).padStart(2,'0');let h=d.getHours(),ap=h>=12?'PM':'AM';h=h%12||12;
+ let s=L+'ASCAEL Comercial Ltda.\r\nTel. (11) 4176-7600\r\nwww.ascael.com.br\r\n'+L+
+  `Relatório gerado em ${z(d.getDate())}/${z(d.getMonth()+1)}/${d.getFullYear()} - ${z(h)}:${z(d.getMinutes())}:${z(d.getSeconds())} ${ap}\r\n`+L+'\tEndereço\t|\tTexto\r\n'+L;
+ let ult=C.min-1;for(const k in o.end)if(o.end[k].t!=='')ult=Math.max(ult,+k);
+ for(let n=C.min;n<=C.max;n++){const e=o.end[n];if(!todos&&(!e||n>ult))continue;s+='\t'+p3(n)+'\t\t|\t'+(e?e.t:C.def(n))+'\r\n'+L}
+ return s;
+}
+function textoLocal(dev,local,suf){return limpa([dev,local,suf].filter(Boolean).join(' ')).replace(/\s+/g,' ').trim()}
+function expandir(locais,suf){
+ const out=[];
+ for(const l of locais){
+  const it=[];
+  for(let i=0;i<(+l.f||0);i++)it.push('FUMACA');
+  for(let i=0;i<(+l.tp||0);i++)it.push('TEMPERATURA');
+  for(let i=0;i<(+l.oq||0);i++)it.push(limpa(l.on)||'MODULO');
+  for(let i=0;i<(+l.b||0);i++)it.push('BOTOEIRA');
+  for(const d of it)out.push({t:textoLocal(d,l.nome,suf),local:limpa(l.nome)});
+ }
+ return out;
+}
+function separa(t){const w=t.trim().split(/\s+/);if(w.length>1&&DEVS.includes(w[0]))return[w[0],w.slice(1).join(' ')];return['',t.trim()]}
+// CORE-END
+if(typeof module!=='undefined')module.exports={CENTRAIS,gerarCfg,lerArquivo,gerarTxt,expandir,limpa,separa};
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='enderecamento-alarme:v1';
+let obras=[],atual=null,enviado={},undo=[],limite=200,db=null,uid=null,downloads=null;
+function uidGen(){return 'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function nova(d){return Object.assign({id:uidGen(),nome:'NOVA OBRA',central:'horus',laco:1,suf:'',end:{},extra:{},locais:[],atualizado:Date.now()},d||{})}
+function lsLoad(){try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&Array.isArray(v.obras))return v}catch(e){}return null}
+let tSave=null;
+function salvar(semUndo){
+ const o=obra();if(o)o.atualizado=Date.now();
+ try{localStorage.setItem(KEY,JSON.stringify({obras,atual}))}catch(e){}
+ clearTimeout(tSave);tSave=setTimeout(syncUp,900);agendarDrive(5000);
+}
+async function syncUp(){
+ if(!db||!uid)return;
+ try{for(const o of obras){if((enviado[o.id]||0)>=o.atualizado)continue;await db.collection('data/users/'+uid).doc(o.id).set({json:JSON.stringify(o),atualizado:o.atualizado});enviado[o.id]=o.atualizado}
+  $('sync').textContent='· sincronizado'}catch(e){$('sync').textContent='· salvo só neste aparelho'}
+}
+async function syncDel(id){if(db&&uid)try{await db.collection('data/users/'+uid).doc(id).delete()}catch(e){}}
+function obra(){return obras.find(o=>o.id===atual)}
+function snap(){const o=obra();if(!o)return;undo.push(JSON.stringify(o));if(undo.length>30)undo.shift();$('bUndo').disabled=false}
+function msg(t,err,acao){const m=$('msg');m.innerHTML='';const d=document.createElement('div');d.className='toast'+(err?' err':'');const s=document.createElement('span');s.textContent=t;d.append(s);
+ if(acao){const b=document.createElement('button');b.className='btn sm';b.textContent=acao[0];b.onclick=()=>{acao[1]();m.innerHTML=''};d.append(b)}
+ m.append(d);clearTimeout(msg.t);msg.t=setTimeout(()=>{if(m.contains(d))d.remove()},acao?9000:4500)}
+
+function renderObras(){
+ $('selObra').innerHTML=obras.map(o=>`<option value="${esc(o.id)}"${o.id===atual?' selected':''}>${esc(o.nome)} · ${esc(CENTRAIS[o.central].nome)}${o.central==='horus'?' laço '+o.laco:''}</option>`).join('');
+}
+function renderCab(){
+ const o=obra();$('oNome').value=o.nome;$('oCentral').value=o.central;$('oLaco').value=o.laco;$('oSuf').value=o.suf||'';
+ $('wLaco').style.display=o.central==='horus'?'':'none';$('tObra').textContent=o.nome||'Obra';
+ if($('gIni').value===''||$('gIni').dataset.c!==o.central){$('gIni').value=CENTRAIS[o.central].min;$('gIni').dataset.c=o.central}
+}
+function renderLocais(){
+ const o=obra(),L=o.locais;
+ $('locVazio').hidden=L.length>0;
+ $('tLoc').innerHTML=L.map((l,i)=>`<tr data-i="${i}">
+ <td class="full" data-l="Local"><input data-k="nome" value="${esc(l.nome)}" aria-label="Local"></td>
+ <td class="n" data-l="Fumaça"><input data-k="f" type="number" min="0" inputmode="numeric" value="${+l.f||0}" aria-label="Fumaça"></td>
+ <td class="n" data-l="Temp."><input data-k="tp" type="number" min="0" inputmode="numeric" value="${+l.tp||0}" aria-label="Temperatura"></td>
+ <td class="n" data-l="Botoeira"><input data-k="b" type="number" min="0" inputmode="numeric" value="${+l.b||0}" aria-label="Botoeira"></td>
+ <td class="wide" data-l="Outro"><input data-k="on" value="${esc(l.on||'')}" placeholder="SIRENE" aria-label="Outro dispositivo"></td>
+ <td class="n" data-l="Qtd"><input data-k="oq" type="number" min="0" inputmode="numeric" value="${+l.oq||0}" aria-label="Quantidade outro"></td>
+ <td class="act"><button class="ibtn" data-a="up" aria-label="Subir">↑</button> <button class="ibtn" data-a="dn" aria-label="Descer">↓</button> <button class="ibtn" data-a="dup" aria-label="Duplicar">⧉</button> <button class="ibtn" data-a="del" aria-label="Remover">✕</button></td></tr>`).join('');
+ prev();
+}
+function prev(){
+ const o=obra(),it=expandir(o.locais,o.suf),C=CENTRAIS[o.central],ini=+$('gIni').value||C.min,fim=ini+it.length-1;
+ const longos=it.filter(x=>x.t.length>40).length;
+ $('prev').innerHTML=it.length?`<b>${it.length}</b> dispositivos → endereços ${p3(ini)} a ${p3(fim)}${fim>C.max?` <span style="color:var(--red)">· passa do limite ${C.max}</span>`:''}${longos?` <span style="color:var(--red)">· ${longos} texto(s) com mais de 40 letras serão cortados</span>`:''}`:'';
+}
+function usados(o){return Object.keys(o.end).map(Number).sort((a,b)=>a-b)}
+function renderLista(){
+ const o=obra(),C=CENTRAIS[o.central],u=usados(o),total=C.max-C.min+1;
+ $('dUso').innerHTML=`${u.length} <small>de ${total} endereços usados${u.length?` · último ${p3(u[u.length-1])}`:''}</small>`;
+ $('dBar').style.width=(u.length/total*100).toFixed(1)+'%';
+ const cont={};for(const n of u){const d=separa(o.end[n].t)[0]||'OUTROS';cont[d]=(cont[d]||0)+1}
+ $('dCounts').innerHTML=Object.entries(cont).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span><b>${v}</b> ${esc(k.toLowerCase())}</span>`).join('');
+ const q=limpa($('fBusca').value).trim();let ns=$('fVer').value==='todos'?Array.from({length:total},(_,i)=>i+C.min):u;
+ if(q)ns=ns.filter(n=>{const t=o.end[n]?o.end[n].t:C.def(n);return t.includes(q)||p3(n).includes(q)});
+ const vis=ns.slice(0,limite);let ant=null;
+ $('lista').innerHTML=vis.length?vis.map(n=>{const e=o.end[n],t=e?e.t:'',loc=e?separa(e.t)[1]:null,g=ant!==null&&loc!==ant;ant=loc;
+  return `<div class="row${e?'':' def'}${g?' grp':''}" data-n="${n}"><div class="addr">${p3(n)}</div><input value="${esc(t)}" placeholder="${esc(C.def(n))}" maxlength="60" aria-label="Texto do endereço ${p3(n)}"><div class="cnt${t.length>40?' over':''}">${t.length}/40</div>
+  <div class="racts"><button class="btn sm" data-a="ins" title="Abre este endereço e desce os seguintes">Empurrar</button><button class="btn sm" data-a="pull" title="Apaga e sobe os seguintes">Puxar</button><button class="ibtn" data-a="clr" aria-label="Limpar">✕</button></div></div>`}).join(''):'<p class="hint" style="padding:14px">Nenhum endereço. Monte pelos locais acima, importe um arquivo ou use "+ Próximo livre".</p>';
+ $('more').innerHTML=ns.length>limite?`<button class="btn" id="bMais">Mostrar mais (${ns.length-limite} restantes)</button>`:'';
+ if($('bMais'))$('bMais').onclick=()=>{limite+=300;renderLista()};
+}
+function tudo(){renderObras();renderCab();renderLocais();renderLista()}
+
+/* obra */
+$('selObra').onchange=e=>{atual=e.target.value;undo=[];$('bUndo').disabled=true;limite=200;salvar();tudo()};
+$('bNova').onclick=()=>{const o=nova();obras.unshift(o);atual=o.id;undo=[];salvar();tudo();$('oNome').focus();$('oNome').select()};
+$('bExcluir').onclick=()=>{const o=obra(),i=obras.indexOf(o),cop=JSON.stringify(o);obras.splice(i,1);syncDel(o.id);if(window.Drive&&Drive.info().ligado)excl.add(o.id);if(!obras.length)obras.push(nova());atual=obras[0].id;salvar();tudo();
+ msg('Obra "'+o.nome+'" excluída.',false,['Desfazer',()=>{const r=JSON.parse(cop);excl.remover(r.id);obras.splice(i,0,r);atual=r.id;salvar();tudo()}])};
+$('oNome').oninput=e=>{obra().nome=limpa(e.target.value).slice(0,60);salvar();renderObras();$('tObra').textContent=obra().nome};
+$('oNome').onblur=()=>{$('oNome').value=obra().nome};
+$('oCentral').onchange=e=>{snap();const o=obra(),C=CENTRAIS[e.target.value];o.central=e.target.value;o.extra={};const fora=usados(o).filter(n=>n<C.min||n>C.max);fora.forEach(n=>delete o.end[n]);
+ if(fora.length)msg(fora.length+' endereço(s) fora do limite da central foram removidos.',true,['Desfazer',desfazer]);salvar();tudo()};
+$('oLaco').oninput=e=>{obra().laco=Math.max(0,Math.min(9,+e.target.value||0));salvar();renderObras()};
+$('oSuf').oninput=e=>{obra().suf=limpa(e.target.value);salvar();prev()};
+$('oSuf').onblur=()=>{$('oSuf').value=obra().suf};
+
+/* locais */
+const N=id=>Math.max(0,parseInt($(id).value,10)||0);
+$('bMontar').onclick=()=>{
+ snap();const o=obra(),L=[],tipo=$('qGn').value,gq=N('qGq');
+ for(let i=1;i<=gq;i++){const nome=tipo==='GARAGEM'?'GARAGEM '+i:tipo==='G'?'G'+i:i+' '+tipo;L.push({nome,f:N('qGf'),tp:0,b:N('qGb'),on:'',oq:0})}
+ if(N('qTf')||N('qTb'))L.push({nome:'TERREO',f:N('qTf'),tp:0,b:N('qTb'),on:'',oq:0});
+ for(let a=Math.max(1,N('qAde'));a<=N('qAate');a++)L.push({nome:a+' ANDAR',f:N('qAf'),tp:0,b:N('qAb'),on:'',oq:0});
+ if(N('qXf')||N('qXb'))L.push({nome:'ATICO',f:N('qXf'),tp:0,b:N('qXb'),on:'',oq:0});
+ o.locais=L;salvar();renderLocais();msg(L.length+' locais montados. Ajuste a tabela se algum for diferente.');
+};
+$('bAddLoc').onclick=()=>{snap();obra().locais.push({nome:'HALL',f:1,tp:0,b:0,on:'',oq:0});salvar();renderLocais()};
+$('bLimpaLoc').onclick=()=>{snap();obra().locais=[];salvar();renderLocais();msg('Locais limpos.',false,['Desfazer',desfazer])};
+$('tLoc').addEventListener('input',e=>{const tr=e.target.closest('tr'),k=e.target.dataset.k;if(!tr||!k)return;const l=obra().locais[+tr.dataset.i];
+ l[k]=k==='nome'||k==='on'?limpa(e.target.value):Math.max(0,parseInt(e.target.value,10)||0);salvar();prev()});
+$('tLoc').addEventListener('focusin',e=>{if(e.target.dataset.k&&!e.target.dataset.s){e.target.dataset.s=1;snap()}});
+$('tLoc').addEventListener('focusout',e=>{delete e.target.dataset.s;const k=e.target.dataset.k;if(k==='nome'||k==='on'){const tr=e.target.closest('tr');e.target.value=obra().locais[+tr.dataset.i][k]}});
+$('tLoc').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('tr').dataset.i,L=obra().locais;snap();
+ if(b.dataset.a==='del')L.splice(i,1);if(b.dataset.a==='dup')L.splice(i+1,0,Object.assign({},L[i]));
+ if(b.dataset.a==='up'&&i>0)[L[i-1],L[i]]=[L[i],L[i-1]];if(b.dataset.a==='dn'&&i<L.length-1)[L[i+1],L[i]]=[L[i],L[i+1]];salvar();renderLocais()});
+$('gIni').oninput=prev;
+$('bGerar').onclick=()=>{
+ const o=obra(),C=CENTRAIS[o.central],it=expandir(o.locais,o.suf);if(!it.length)return msg('Monte os locais primeiro.',true);
+ let ini=parseInt($('gIni').value,10);if(isNaN(ini))ini=C.min;ini=Math.max(C.min,ini);
+ snap();if($('gModo').value==='sub'){o.end={};o.extra={}}
+ let n=ini,cort=0;for(const x of it){if(n>C.max){cort++;continue}o.end[n]={t:x.t.slice(0,40)};delete (o.extra||{})[n];n++}
+ salvar();limite=200;renderLista();
+ msg(`${it.length-cort} endereços gerados (${p3(ini)} a ${p3(n-1)}).`+(cort?` ${cort} não couberam na central.`:''),!!cort,['Desfazer',desfazer]);
+ $('secLista').scrollIntoView({behavior:'smooth'});
+};
+
+/* lista */
+$('fBusca').oninput=()=>{limite=200;renderLista()};$('fVer').onchange=()=>{limite=200;renderLista()};
+let editSnap=false;
+$('lista').addEventListener('focusin',e=>{if(e.target.tagName==='INPUT')editSnap=false});
+$('lista').addEventListener('input',e=>{if(e.target.tagName!=='INPUT')return;const row=e.target.closest('.row'),n=+row.dataset.n,o=obra();
+ if(!editSnap){snap();editSnap=true}
+ const v=limpa(e.target.value);if(v!==e.target.value){const p=e.target.selectionStart;e.target.value=v;try{e.target.setSelectionRange(p,p)}catch(_){}}
+ if(v===''){delete o.end[n]}else o.end[n]=Object.assign(o.end[n]||{},{t:v});
+ const c=row.querySelector('.cnt');c.textContent=v.length+'/40';c.className='cnt'+(v.length>40?' over':'');row.classList.toggle('def',!o.end[n]);salvar()});
+$('lista').addEventListener('focusout',e=>{if(e.target.tagName==='INPUT'){const n=+e.target.closest('.row').dataset.n,o=obra();if(o.end[n]&&o.end[n].t.length>40){o.end[n].t=o.end[n].t.slice(0,40);e.target.value=o.end[n].t;salvar();msg('Texto do '+p3(n)+' cortado em 40 letras.')}}});
+function mover(o,de,delta){const C=CENTRAIS[o.central],ne={},nx={};
+ for(const k in o.end){const n=+k;if(n<de){ne[n]=o.end[n];continue}const m=n+delta;if(m>=de&&m<=C.max)ne[m]=o.end[n]}
+ for(const k in (o.extra||{})){const n=+k;if(n<de){nx[n]=o.extra[n];continue}const m=n+delta;if(m>=de&&m<=C.max)nx[m]=o.extra[n]}
+ o.end=ne;o.extra=nx}
+$('lista').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const n=+b.closest('.row').dataset.n,o=obra(),C=CENTRAIS[o.central];snap();
+ if(b.dataset.a==='clr'){delete o.end[n];msg('Endereço '+p3(n)+' limpo.',false,['Desfazer',desfazer])}
+ if(b.dataset.a==='ins'){const perde=o.end[C.max];mover(o,n,1);o.end[n]={t:''};msg('Aberto o '+p3(n)+'; os seguintes desceram 1.'+(perde?' O último ('+p3(C.max)+') saiu da lista.':''),!!perde,['Desfazer',desfazer])}
+ if(b.dataset.a==='pull'){delete o.end[n];if(o.extra)delete o.extra[n];mover(o,n+1,-1);msg('Apagado o '+p3(n)+'; os seguintes subiram 1.',false,['Desfazer',desfazer])}
+ salvar();renderLista();const inp=document.querySelector(`.row[data-n="${n}"] input`);if(inp&&b.dataset.a==='ins')inp.focus()});
+$('bAddEnd').onclick=()=>{const o=obra(),C=CENTRAIS[o.central];let n=C.min;while(n<=C.max&&o.end[n])n++;if(n>C.max)return msg('Central cheia.',true);snap();
+ o.end[n]={t:limpa(o.suf)};salvar();$('fBusca').value='';renderLista();const inp=document.querySelector(`.row[data-n="${n}"] input`);if(inp){inp.focus();inp.setSelectionRange(0,0)}};
+$('bTroca').onclick=()=>{$('trocaBox').hidden=!$('trocaBox').hidden;if(!$('trocaBox').hidden)$('trDe').focus()};
+$('bTrocaX').onclick=()=>{$('trocaBox').hidden=true};
+$('bTrocaOk').onclick=()=>{const de=limpa($('trDe').value),para=limpa($('trPara').value);if(!de)return;const o=obra();snap();let k=0;
+ for(const n in o.end){if(o.end[n].t.includes(de)){o.end[n].t=o.end[n].t.split(de).join(para).replace(/\s+/g,' ').trim().slice(0,40);k++}}
+ salvar();renderLista();msg(k+' texto(s) alterado(s).',false,['Desfazer',desfazer])};
+function desfazer(){const s=undo.pop();if(!s)return;const r=JSON.parse(s),i=obras.findIndex(o=>o.id===r.id);if(i>=0)obras[i]=r;else obras.unshift(r);atual=r.id;$('bUndo').disabled=!undo.length;salvar();tudo()}
+$('bUndo').onclick=desfazer;
+
+/* importar */
+$('bImport').onclick=()=>$('fImport').click();
+function importar(lista){let ok=0,ult=null;
+ for(const f of lista){try{const nome=limpa(f.nome.replace(/(\.txt)+$/i,'')).trim()||'IMPORTADA';const r=lerArquivo(f.texto,nome);
+  const o=nova({nome:r.nome,central:r.central,laco:r.laco,end:r.end,extra:r.extra});const m=o.nome.match(/TORRE\s+\w+|BLOCO\s+\w+/);if(m)o.suf=m[0];
+  obras.unshift(o);ult=o;ok++;}catch(err){msg(f.nome+': '+err.message,true)}}
+ if(ult){atual=ult.id;undo=[];salvar();tudo();msg(ok+' arquivo(s) importado(s). Obra "'+ult.nome+'" aberta.')}}
+$('fImport').onchange=async e=>{const l=[];for(const f of e.target.files)l.push({nome:f.name,texto:await f.text()});e.target.value='';importar(l)};
+
+/* saídas */
+async function baixar(nome,conteudo,mime){
+ const blob=conteudo instanceof Blob?conteudo:new Blob([conteudo],{type:mime||'application/octet-stream'});
+ if(downloads){try{await downloads.save({filename:nome,data:blob});return}catch(e){if(e&&/declin|cancel|abort/i.test(String(e.code||e.message)))return msg('Download cancelado.');}}
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nome;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}catch(e){msg('Este visualizador não permitiu o download.',true)}
+}
+function nomeArq(o){return (o.nome||'OBRA').replace(/[\\/:*?"<>|]/g,' ').trim()}
+$('oCfg').onclick=()=>{const o=obra();if(!usados(o).length)return msg('A lista está vazia.',true);baixar(nomeArq(o),new TextEncoder().encode(gerarCfg(o)))};
+$('oTxt').onclick=()=>{const o=obra();baixar(nomeArq(o)+'.txt',new TextEncoder().encode(gerarTxt(o,$('txtTodos').checked)),'text/plain')};
+$('oBak').onclick=()=>{const d=new Date(),z=v=>String(v).padStart(2,'0');baixar(`backup-enderecamento-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.json`,JSON.stringify({versao:1,obras},null,1),'application/json')};
+$('oBakIn').onclick=()=>$('fBak').click();
+$('fBak').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const v=JSON.parse(await f.text());if(!Array.isArray(v.obras))throw 0;let k=0;
+ for(const o of v.obras){const i=obras.findIndex(x=>x.id===o.id);if(i>=0){if((o.atualizado||0)>=(obras[i].atualizado||0)){obras[i]=o;k++}}else{obras.push(o);k++}}
+ salvar();tudo();msg(k+' obra(s) restaurada(s) do backup.')}catch(_){msg('Arquivo de backup inválido.',true)}};
+function montarPdf(o,vazios){
+ const C=CENTRAIS[o.central];if(!window.jspdf)return null;
+ const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=doc.internal.pageSize.getWidth();
+ const ns=usados(o).filter(n=>vazios||o.end[n].t);if(!ns.length)return null;
+ const d=new Date(),z=v=>String(v).padStart(2,'0'),data=`${z(d.getDate())}/${z(d.getMonth()+1)}/${d.getFullYear()}`;
+ const lg=document.querySelector('.logo'),lh=14,lw=lh*338/120;
+ try{doc.addImage(lg,'PNG',10,7,lw,lh)}catch(e){}
+ doc.setTextColor(59,53,132);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(o.nome||'OBRA',W-10,12,{align:'right'});
+ doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(90,100,110);
+ doc.text('Endereçamento do alarme de incêndio · '+data,W-10,17.5,{align:'right'});
+ doc.text(`Central ${C.nome}${o.central==='horus'?' · Laço '+o.laco:''} · ${ns.length} endereços`,W-10,22,{align:'right'});
+ const cont={};for(const n of ns){const k=separa(o.end[n].t)[0]||'OUTROS';cont[k]=(cont[k]||0)+1}
+ doc.setDrawColor(227,6,19);doc.setLineWidth(1);doc.line(10,27,W-10,27);
+ doc.setFontSize(9);doc.setTextColor(17,20,23);doc.text(Object.entries(cont).map(([k,v])=>v+' '+k.toLowerCase()).join('   ·   '),10,32.5);
+ const body=[];let ant=null;
+ for(const n of ns){const t=o.end[n].t,[dv,loc]=separa(t);const g=dv?loc:t;
+  if(g!==ant){body.push([{content:g||'(sem texto)',colSpan:5,styles:{fillColor:[233,231,243],textColor:[59,53,132],fontStyle:'bold',fontSize:10}}]);ant=g}
+  body.push([p3(n),dv||'—',t||'(em branco)','','']);}
+ doc.autoTable({startY:36,head:[['End.','Dispositivo','Texto na central','Inst.','Observação']],body,theme:'grid',margin:{left:10,right:10,top:14},
+  headStyles:{fillColor:[59,53,132],textColor:255,fontStyle:'bold'},styles:{fontSize:9.5,cellPadding:2.2,lineColor:[195,203,210],lineWidth:.2,valign:'middle'},
+  columnStyles:{0:{cellWidth:16,fontStyle:'bold',fontSize:13,halign:'center'},1:{cellWidth:28},2:{cellWidth:'auto'},3:{cellWidth:13},4:{cellWidth:42}},
+  didDrawCell:h=>{if(h.section==='body'&&h.column.index===3&&h.row.raw.length===5){const s=4.5;doc.setDrawColor(17,20,23);doc.setLineWidth(.35);doc.rect(h.cell.x+(h.cell.width-s)/2,h.cell.y+(h.cell.height-s)/2,s,s)}},
+  didDrawPage:()=>{const H=doc.internal.pageSize.getHeight();doc.setFontSize(8);doc.setTextColor(120);doc.text('Elétrica Ponte · '+(o.nome||'')+' · página '+doc.internal.getNumberOfPages(),W-10,H-6,{align:'right'})}});
+ return doc;
+}
+$('oPdf').onclick=()=>{const o=obra();if(!window.jspdf)return msg('O gerador de PDF não carregou.',true);const doc=montarPdf(o,$('pdfVazio').checked);if(!doc)return msg('A lista está vazia.',true);
+ baixar(nomeArq(o)+'.pdf',doc.output('blob'),'application/pdf');
+};
+
+/* Google Drive */
+const KX='alarme.drive.excluidos';
+const excl={lista:()=>{try{return JSON.parse(localStorage.getItem(KX)||'[]')}catch(e){return[]}},grava:l=>{try{localStorage.setItem(KX,JSON.stringify(l))}catch(e){}},
+ add(id){const l=this.lista();if(!l.includes(id)){l.push(id);this.grava(l)}},remover(id){this.grava(this.lista().filter(x=>x!==id))}};
+function gerarSaidas(o){const enc=new TextEncoder();let pdf=null;try{const d=montarPdf(o,true);if(d)pdf=d.output('blob')}catch(e){}
+ return{cfg:usados(o).length?enc.encode(gerarCfg(o)):null,txt:enc.encode(gerarTxt(o,false)),pdf}}
+let tDrv=null;
+function agendarDrive(ms){if(!window.Drive)return;clearTimeout(tDrv);tDrv=setTimeout(()=>{if(Drive.info().conectado)sincDrive().catch(()=>{})},ms)}
+async function sincDrive(){
+ const antes=JSON.stringify(obras.map(o=>[o.id,o.atualizado]));
+ const r=await Drive.sincronizar({obras,excluidos:excl,gerar:gerarSaidas});
+ if(r.pulou)return;
+ try{localStorage.setItem(KEY,JSON.stringify({obras,atual}))}catch(e){}
+ if(r.baixados||r.novos||r.apagados){if(!obra())atual=(obras[0]||{}).id;if(!obras.length){obras.push(nova());atual=obras[0].id}tudo();msg('Drive: '+[r.novos&&r.novos+' obra(s) nova(s)',r.baixados&&r.baixados+' atualizada(s)',r.apagados&&r.apagados+' removida(s)'].filter(Boolean).join(', ')+'.')}
+}
+function hhmm(iso){const d=new Date(iso);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function desenharDrive(i){
+ const b=$('bDrive');b.className='btn drv'+(i.status==='erro'?' err':i.status!=='parado'?' busy':i.conectado?' on':'');
+ $('drvTxt').textContent=i.status==='sincronizando'?'Salvando no Drive…':i.status==='conectando'?'Conectando…':i.status==='erro'?'Drive: '+i.erro:i.conectado?'Drive ✓'+(i.ultimo?' '+hhmm(i.ultimo):''):i.ligado?'Entrar no Drive':'Conectar Google Drive';
+ $('bAbrirDrive').hidden=!i.ligado;
+ const o=obra();$('drvInfo').innerHTML=i.ligado?`Com o Drive conectado, o arquivo da central, o .txt e o PDF de cada obra são salvos sozinhos na pasta da obra. <a href="${esc(Drive.linkPasta(o))}" target="_blank" rel="noopener">Abrir pasta no Drive</a>`:'Conecte o Google Drive (botão no topo) para salvar tudo sozinho na pasta ALARME DE INCÊNDIO › ENDEREÇAMENTOS (APP).';
+}
+if(window.Drive){
+ Drive.aoMudarStatus(desenharDrive);
+ $('bDrive').onclick=async()=>{const i=Drive.info();
+  try{if(!i.ligado){await Drive.conectar();msg('Google Drive conectado.')}else if(!i.conectado){await Drive.reconectar()}
+   else if(i.status==='erro'){await Drive.reconectar()}
+   await sincDrive();msg('Tudo salvo no Drive.')}catch(e){msg('Drive: '+e.message,true)}};
+ $('bAbrirDrive').onclick=async()=>{try{const l=await Drive.abrirArquivos();if(l.length)importar(l)}catch(e){msg('Drive: '+e.message,true)}};
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)agendarDrive(500)});
+ window.addEventListener('online',()=>agendarDrive(500));
+}else $('bDrive').hidden=true;
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* início */
+const s=lsLoad();obras=s?s.obras:[];atual=s&&s.atual;
+if(!obras.length){const o=nova({nome:'EXEMPLO TORRE A',suf:'TORRE A',locais:[{nome:'1 SS',f:3,tp:0,b:1,on:'',oq:0},{nome:'TERREO',f:3,tp:0,b:1,on:'',oq:0},{nome:'1 ANDAR',f:3,tp:0,b:1,on:'',oq:0},{nome:'2 ANDAR',f:3,tp:0,b:1,on:'',oq:0},{nome:'ATICO',f:3,tp:0,b:0,on:'',oq:0}]});
+ for(const [i,x] of expandir(o.locais,o.suf).entries())o.end[i+1]={t:x.t};obras.push(o)}
+if(!obra())atual=obras[0].id;
+tudo();if(window.Drive){desenharDrive(Drive.info());agendarDrive(800)}
+(async()=>{
+ if(!window.claude||!window.claude.use)return;
+ try{downloads=await window.claude.use('downloads')}catch(e){}
+ try{const d=await window.claude.use('db'),u=await window.claude.use('user');if(!d||!u)return;const id=await u.id();if(!id)return;
+  const timer=setTimeout(()=>{$('sync').textContent='· salvo só neste aparelho'},10000);
+  const q=await d.collection('data/users/'+id).get();clearTimeout(timer);db=d;uid=id;let mudou=false;
+  for(const sn of q.docs){let r;try{r=JSON.parse(sn.data().json)}catch(_){continue}enviado[r.id]=r.atualizado||0;const i=obras.findIndex(o=>o.id===r.id);
+   if(i<0){obras.push(r);mudou=true}else if((r.atualizado||0)>(obras[i].atualizado||0)){obras[i]=r;mudou=true}}
+  $('sync').textContent='· sincronizado';syncUp();if(mudou){try{localStorage.setItem(KEY,JSON.stringify({obras,atual}))}catch(e){}tudo()}
+ }catch(e){}
+})();
+}
+</script>
+</body>
+</html>
