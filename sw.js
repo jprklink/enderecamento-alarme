@@ -1,6 +1,6 @@
 /* Guarda o app no aparelho para funcionar sem internet.
    Com internet busca sempre a versão nova (rede primeiro); sem internet usa a cópia guardada. */
-const CACHE = 'enderecamento-alarme-v1.2.0';
+const CACHE = 'enderecamento-alarme-v1.2.1';
 const ARQUIVOS = ['./', './index.html', './drive.js', './jspdf.umd.min.js', './jspdf.plugin.autotable.min.js', './manifest.webmanifest', './logo.png', './icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)

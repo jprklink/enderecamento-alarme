@@ -163,7 +163,7 @@ table.loc td.n{width:72px}table.loc td.act{white-space:nowrap;width:1%}
 .list{display:grid;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
 .row{display:grid;grid-template-columns:64px minmax(0,1fr) 52px auto;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
-.row.def{opacity:.55}.row.grp{border-top:2px solid var(--line)}
+.row.def{opacity:.55}.row{transition:background .4s}.row.flash{background:light-dark(#fff1a8,#4a4210);opacity:1}.row.grp{border-top:2px solid var(--line)}
 .addr{font-family:"Inter Tight";font-weight:700;font-size:20px;text-align:center;background:var(--field);border-radius:6px;padding:6px 0;font-variant-numeric:tabular-nums}
 .row input{min-height:40px;padding:6px 8px;font-weight:500}
 .cnt{font-size:12px;color:var(--mut);text-align:right;font-variant-numeric:tabular-nums}.cnt.over{color:var(--red);font-weight:700}
@@ -180,6 +180,7 @@ table.loc td.n{width:72px}table.loc td.act{white-space:nowrap;width:1%}
  </div>
  <div class="tools">
   <input id="fBusca" placeholder="Buscar texto ou endereço" aria-label="Buscar">
+  <button class="btn" id="bLimpaBusca" hidden>✕ Limpar busca</button>
   <select id="fVer" aria-label="Mostrar" style="flex:0 1 210px"><option value="usados">Só os usados</option><option value="todos">Todos os endereços</option></select>
   <button class="btn" id="bAddEnd">+ Próximo livre</button>
   <button class="btn" id="bTroca">Trocar texto…</button>
@@ -391,7 +392,7 @@ function renderLista(){
  $('dBar').style.width=(u.length/total*100).toFixed(1)+'%';
  const cont={};for(const n of u){const d=separa(o.end[n].t)[0]||'OUTROS';cont[d]=(cont[d]||0)+1}
  $('dCounts').innerHTML=Object.entries(cont).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span><b>${v}</b> ${esc(k.toLowerCase())}</span>`).join('');
- const q=limpa($('fBusca').value).trim();let ns=$('fVer').value==='todos'?Array.from({length:total},(_,i)=>i+C.min):u;
+ const q=limpa($('fBusca').value).trim();$('bLimpaBusca').hidden=!q;let ns=$('fVer').value==='todos'?Array.from({length:total},(_,i)=>i+C.min):u;
  if(q)ns=ns.filter(n=>{const t=o.end[n]?o.end[n].t:C.def(n);return t.includes(q)||p3(n).includes(q)});
  const vis=ns.slice(0,limite);let ant=null;
  $('lista').innerHTML=vis.length?vis.map(n=>{const e=o.end[n],t=e?e.t:'',loc=e?separa(e.t)[1]:null,g=ant!==null&&loc!==ant;ant=loc;
@@ -446,7 +447,8 @@ $('bGerar').onclick=()=>{
 };
 
 /* lista */
-$('fBusca').oninput=()=>{limite=200;renderLista()};$('fVer').onchange=()=>{limite=200;renderLista()};
+$('fBusca').oninput=()=>{limite=200;renderLista()};
+$('bLimpaBusca').onclick=()=>{$('fBusca').value='';$('fVer').value='usados';limite=200;renderLista();$('fBusca').focus()};$('fVer').onchange=()=>{limite=200;renderLista()};
 let editSnap=false;
 $('lista').addEventListener('focusin',e=>{if(e.target.tagName==='INPUT')editSnap=false});
 $('lista').addEventListener('input',e=>{if(e.target.tagName!=='INPUT')return;const row=e.target.closest('.row'),n=+row.dataset.n,o=obra();
@@ -590,7 +592,10 @@ tudo();if(window.Drive){desenharDrive(Drive.info());agendarDrive(800)}
  $('dipEnd').oninput=e=>{val=Math.max(0,Math.min(1023,parseInt(e.target.value,10)||0));mostrar()};
  $('dipEnd').onblur=()=>{$('dipEnd').value=val};
  $('dipZero').onclick=()=>{val=0;mostrar()};
- $('dipIr').onclick=()=>{$('fBusca').value=p3(val);$('fVer').value='todos';limite=200;renderLista();$('secLista').scrollIntoView({behavior:'smooth'})};
+ $('dipIr').onclick=()=>{const o=obra();$('fBusca').value='';if(!o.end[val])$('fVer').value='todos';limite=2000;renderLista();
+  const r=document.querySelector(`.row[data-n="${val}"]`);
+  if(r){r.scrollIntoView({behavior:'smooth',block:'center'});r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),2500);const i=r.querySelector('input');if(i)i.focus({preventScroll:true})}
+  else{$('secLista').scrollIntoView({behavior:'smooth'});msg('Endereço '+p3(val)+' fora do limite desta central.',true)}};
  window.dipAtualiza=mostrar;mostrar();}
 (async()=>{
  if(!window.claude||!window.claude.use)return;
