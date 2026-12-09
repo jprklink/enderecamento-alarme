@@ -477,14 +477,20 @@ function montarPdf(o,vazios){
  const cont={};for(const n of ns){const k=separa(o.end[n].t)[0]||'OUTROS';cont[k]=(cont[k]||0)+1}
  doc.setDrawColor(227,6,19);doc.setLineWidth(1);doc.line(10,27,W-10,27);
  doc.setFontSize(9);doc.setTextColor(17,20,23);doc.text(Object.entries(cont).map(([k,v])=>v+' '+k.toLowerCase()).join('   ·   '),10,32.5);
+ {const lx=W-10-62,b=2.6;doc.setFontSize(7.5);doc.setDrawColor(17,20,23);doc.setLineWidth(.25);doc.setFillColor(17,20,23);doc.rect(lx,30.3,b,b,'FD');doc.text('ligada (ON)',lx+3.6,32.5);doc.rect(lx+20,30.3,b,b,'S');doc.text('desligada',lx+23.6,32.5);doc.text('chave 1 à esquerda',lx+38,32.5)}
  const body=[];let ant=null;
  for(const n of ns){const t=o.end[n].t,[dv,loc]=separa(t);const g=dv?loc:t;
-  if(g!==ant){body.push([{content:g||'(sem texto)',colSpan:5,styles:{fillColor:[233,231,243],textColor:[59,53,132],fontStyle:'bold',fontSize:10}}]);ant=g}
-  body.push([p3(n),dv||'—',t||'(em branco)','','']);}
- doc.autoTable({startY:36,head:[['End.','Dispositivo','Texto na central','Inst.','Observação']],body,theme:'grid',margin:{left:10,right:10,top:14},
-  headStyles:{fillColor:[59,53,132],textColor:255,fontStyle:'bold'},styles:{fontSize:9.5,cellPadding:2.2,lineColor:[195,203,210],lineWidth:.2,valign:'middle'},
-  columnStyles:{0:{cellWidth:16,fontStyle:'bold',fontSize:13,halign:'center'},1:{cellWidth:28},2:{cellWidth:'auto'},3:{cellWidth:13},4:{cellWidth:42}},
-  didDrawCell:h=>{if(h.section==='body'&&h.column.index===3&&h.row.raw.length===5){const s=4.5;doc.setDrawColor(17,20,23);doc.setLineWidth(.35);doc.rect(h.cell.x+(h.cell.width-s)/2,h.cell.y+(h.cell.height-s)/2,s,s)}},
+  if(g!==ant){body.push([{content:g||'(sem texto)',colSpan:6,styles:{fillColor:[233,231,243],textColor:[59,53,132],fontStyle:'bold',fontSize:10}}]);ant=g}
+  body.push([p3(n),dv||'—',t||'(em branco)',{content:'',n},'','']);}
+ doc.autoTable({startY:36,head:[['End.','Dispositivo','Texto na central','Chave DIP','Inst.','Observação']],body,theme:'grid',margin:{left:10,right:10,top:14},
+  headStyles:{fillColor:[59,53,132],textColor:255,fontStyle:'bold',minCellHeight:11,valign:'top'},styles:{fontSize:9.5,cellPadding:2.2,lineColor:[195,203,210],lineWidth:.2,valign:'middle'},
+  columnStyles:{0:{cellWidth:15,fontStyle:'bold',fontSize:13,halign:'center'},1:{cellWidth:23,fontSize:8.5},2:{cellWidth:'auto',fontSize:8.5},3:{cellWidth:40,minCellHeight:8},4:{cellWidth:12},5:{cellWidth:28}},
+  didDrawCell:h=>{const c=h.cell;
+   if(h.section==='head'&&h.column.index===3){const b=2.9,g=.65,w=10*b+9*g,x0=c.x+(c.width-w)/2;doc.setFontSize(6.5);doc.setTextColor(255);for(let i=0;i<10;i++)doc.text(String(i+1),x0+i*(b+g)+b/2,c.y+c.height-1.6,{align:'center'});return}
+   if(h.section!=='body'||h.row.raw.length!==6)return;
+   if(h.column.index===4){const s=4.5;doc.setDrawColor(17,20,23);doc.setLineWidth(.35);doc.rect(c.x+(c.width-s)/2,c.y+(c.height-s)/2,s,s)}
+   if(h.column.index===3){const n=c.raw.n,b=2.9,g=.65,w=10*b+9*g,x0=c.x+(c.width-w)/2,y0=c.y+(c.height-b)/2;doc.setLineWidth(.25);doc.setDrawColor(17,20,23);
+    for(let i=0;i<10;i++){const on=(n>>i)&1,x=x0+i*(b+g);if(on){doc.setFillColor(17,20,23);doc.rect(x,y0,b,b,'FD')}else doc.rect(x,y0,b,b,'S')}}},
   didDrawPage:()=>{const H=doc.internal.pageSize.getHeight();doc.setFontSize(8);doc.setTextColor(120);doc.text('Elétrica Ponte · '+(o.nome||'')+' · página '+doc.internal.getNumberOfPages(),W-10,H-6,{align:'right'})}});
  return doc;
 }
